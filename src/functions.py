@@ -17,7 +17,7 @@ class XUIAPI:
     async def login(self):
         """Аутентификация в 3x-UI API"""
         try:
-            # Создаем сессию без проверки SSL
+            # Создаем новую сессию с ОТКЛЮЧЕННОЙ проверкой SSL
             self.session = aiohttp.ClientSession(
                 cookie_jar=self.cookie_jar,
                 trust_env=True,
@@ -29,20 +29,26 @@ class XUIAPI:
                 "password": config.XUI_PASSWORD
             }
 
+            # Строим URL для логина
             base_url = config.XUI_API_URL.rstrip('/')
             login_url = f"{base_url}/login"
+
+            logger.info(f"Trying login to {login_url}")
 
             async with self.session.post(login_url, data=auth_data, ssl=False) as resp:
                 if resp.status != 200:
                     logger.error(f"Login failed with status: {resp.status}")
                     return False
 
+                # Проверяем ответ
                 try:
                     response = await resp.json()
                     if response.get("success"):
                         self.auth_cookies = self.cookie_jar
                         return True
-                    return False
+                    else:
+                        logger.error(f"Login failed msg: {response.get('msg')}")
+                        return False
                 except:
                     text = await resp.text()
                     if "success" in text.lower():
@@ -57,11 +63,14 @@ class XUIAPI:
         """Получение данных инбаунда"""
         try:
             base_url = config.XUI_API_URL.rstrip('/')
+            # Добавлено /panel
             url = f"{base_url}/panel/api/inbounds/get/{inbound_id}"
 
             async with self.session.get(url, ssl=False) as resp:
                 if resp.status != 200:
+                    logger.error(f"Get inbound failed: {resp.status}")
                     return None
+                
                 try:
                     data = await resp.json()
                     if data.get("success"):
@@ -81,7 +90,9 @@ class XUIAPI:
 
             async with self.session.post(url, json=data, ssl=False) as resp:
                 if resp.status != 200:
+                    logger.error(f"Update inbound failed: {resp.status}")
                     return False
+                
                 try:
                     response = await resp.json()
                     return response.get("success", False)
@@ -124,7 +135,6 @@ class XUIAPI:
             clients.append(new_client)
             settings["clients"] = clients
 
-            # Формируем данные (БЕЗ allocate)
             update_data = {
                 "up": inbound["up"],
                 "down": inbound["down"],
@@ -138,6 +148,7 @@ class XUIAPI:
                 "settings": json.dumps(settings, indent=2),
                 "streamSettings": inbound["streamSettings"],
                 "sniffing": inbound["sniffing"]
+                # Убрали allocate чтобы не было ошибок
             }
 
             if await self.update_inbound(config.INBOUND_ID, update_data):
@@ -178,7 +189,6 @@ class XUIAPI:
 
             settings["clients"] = new_clients
 
-            # Формируем данные (БЕЗ allocate)
             update_data = {
                 "up": inbound["up"],
                 "down": inbound["down"],
@@ -192,6 +202,7 @@ class XUIAPI:
                 "settings": json.dumps(settings, indent=2),
                 "streamSettings": inbound["streamSettings"],
                 "sniffing": inbound["sniffing"]
+                # Убрали allocate
             }
 
             return await self.update_inbound(config.INBOUND_ID, update_data)
@@ -225,14 +236,14 @@ class XUIAPI:
             logger.error(f"Stats error: {e}")
             return {"upload": 0, "download": 0}
 
-    async def get_global_stats(self):
-        return {"upload": 0, "download": 0}
+    async def get_global_stats(self, inbound_id: int):
+        return {"upload": 0, "download": 0} 
 
     async def get_online_users(self):
         return 0 
 
     async def create_static_client(self, name):
-        return None
+        return None 
 
     async def close(self):
         if self.session:
@@ -261,6 +272,7 @@ async def get_user_stats(email: str):
     finally:
         await api.close()
 
+# Убрали async, теперь это обычная функция
 def generate_vless_url(data: dict) -> str:
     """Генерация ссылки VLESS Reality"""
     return (
