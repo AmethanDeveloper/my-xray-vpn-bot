@@ -1,7 +1,14 @@
+# Секреты (ОБЯЗАТЕЛЬНО)
 .env
-.venv
-venv
-__pycache__
-temp
+src/.env
+
+# База данных (чтобы не затереть данные клиентов старой версией)
 *.db
-*.json
+*.sqlite3
+src/database.db
+
+# Виртуальное окружение и мусор Python
+venv/
+__pycache__/
+*.pyc
+.DS_Store
